@@ -41,7 +41,7 @@ No production-grade .NET Iceberg library exists today (see [docs/ports-and-engin
 
 Limits include read-only v1 tables, metadata-only support for variant/geospatial/unknown types, no ORC data files,
 and no filters or partitions through lists and maps. See the [capability baseline](docs/capability-baseline.md)
-for the full boundaries and [roadmap](docs/roadmap.md) for planned work.
+for the full boundaries.
 
 ## Layout
 

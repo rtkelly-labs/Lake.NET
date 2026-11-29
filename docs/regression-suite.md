@@ -27,7 +27,7 @@ a failure instead. Every test is linked to the spec section it verifies: `python
 | **L3 AWS-only** | `AthenaTests` | AWS + Athena workgroup | Athena reads our tables (counts, sums, partition pruning on our transforms); we read Athena-written tables including its position deletes |
 
 Current results (emulation, everything up, 2026-10-24): **L0 752/752**, **L1+L2 267/270** (2 Athena tests skip
-without AWS; Nessie skips the v3 conformance case; the Athena paging fidelity case needs a moto started after shim 3), **Ecosystem 55/55**. The full inventory is in [handover.md](handover.md#test-inventory).
+without AWS; Nessie skips the v3 conformance case; the Athena paging fidelity case needs a moto started after shim 3), **Ecosystem 55/55**. The suites and their projects are in [development.md](development.md#verification-and-local-setup).
 
 ## Environment variables
 
@@ -126,6 +126,16 @@ and its runs. So the limits that stop a decoder allocating or looping on a claim
 | Deletion vector positions | the manifest entry's `record_count`; runs must match each container's declared cardinality | `DeleteFiles.ReadDeletionVectorAsync`, `RoaringPositionBitmap` |
 | Bound lengths | the type's width | `Conversions.FromBytes` |
 
+### Regenerating fixtures
+
+`tests/**/fixtures/` are outputs of other engines, committed: regenerate them, never hand-edit them.
+
+| Fixtures | Command |
+|---|---|
+| PyIceberg | `uv run --project interop python -I interop/pyiceberg_oracle.py fixtures tests/Iceberg.Net.Spec.Tests/fixtures/pyiceberg` |
+| Puffin, DataSketches, Roaring | `uv run --project interop python -I interop/pyiceberg_oracle.py puffin-fixtures tests/Iceberg.Net.Spec.Tests/fixtures/puffin` |
+| Spark | see the `interop/spark_oracle.py` docstring (`docker run apache/spark … spark_oracle.py fixtures`) |
+
 ## CI
 
 | Workflow | When | What |
@@ -151,4 +161,4 @@ workflows are manually dispatched. Their comments do not establish an automatic 
 - Regenerate committed fixtures with the oracles' `fixtures` commands when their scenarios change (Java plans:
   `interop/java/make-fixtures.sh`); L0 stays network-free.
 
-Planned tiers and their status are tracked in [roadmap.md](roadmap.md#verification-roadmap).
+What each verification path covers, and its status, is in [verification.md](verification.md).
