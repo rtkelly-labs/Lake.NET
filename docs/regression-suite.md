@@ -126,6 +126,16 @@ and its runs. So the limits that stop a decoder allocating or looping on a claim
 | Deletion vector positions | the manifest entry's `record_count`; runs must match each container's declared cardinality | `DeleteFiles.ReadDeletionVectorAsync`, `RoaringPositionBitmap` |
 | Bound lengths | the type's width | `Conversions.FromBytes` |
 
+### Regenerating fixtures
+
+`tests/**/fixtures/` are outputs of other engines, committed: regenerate them, never hand-edit them.
+
+| Fixtures | Command |
+|---|---|
+| PyIceberg | `uv run --project interop python -I interop/pyiceberg_oracle.py fixtures tests/Iceberg.Net.Spec.Tests/fixtures/pyiceberg` |
+| Puffin, DataSketches, Roaring | `uv run --project interop python -I interop/pyiceberg_oracle.py puffin-fixtures tests/Iceberg.Net.Spec.Tests/fixtures/puffin` |
+| Spark | see the `interop/spark_oracle.py` docstring (`docker run apache/spark … spark_oracle.py fixtures`) |
+
 ## CI
 
 | Workflow | When | What |
