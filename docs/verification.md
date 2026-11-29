@@ -1,113 +1,10 @@
-# Roadmap
+# Verification
 
-Two tracks: **delivery** (what C# producers can do with Iceberg tables) and **verification** (how we know it is
-correct, and stays correct). Delivery is ordered by what unblocks production use cases soonest; each milestone ends with
-its rows in [spec-coverage.md](spec-coverage.md) flipped and tests in the tier that proves them. Verification is the
-13 paths agreed as "how do we make sure the capabilities are correct", with what is built, what is left, and what
-needs action outside this repository.
+The 13 paths that show the library is correct and stays correct: what each one checks, the defects they have
+found, mutation scores, and what needs setting up outside this repository. [regression-suite.md](regression-suite.md)
+says how to run them.
 
-## Delivery milestones
-
-| Milestone | Outcome | Contents | Proven by |
-|---|---|---|---|
-| **M0 — foundations** ✅ | C# can create, append to, overwrite and read flat v2/v3 tables in Glue and REST catalogs, interoperably | spec model, transforms, state machine, Avro, Parquet (flat), Glue/REST/in-memory, emulation + regression suite | L0, L1/L2 |
-| **M1 — production-grade append** | A C# producer can safely own appends to an Athena-queried Glue table | ✅ `UpdateSchema` API, merge-append, `DropTable(purge)` deleting data, SigV4 (Glue/S3 Tables REST), JDBC catalog, `add_files`-style adoption (`ParquetImport`), S3 throttling retries, serializable `Overwrite`/`DeleteFiles` validation, decimals up to precision 38, `fixed(L)`, NuGet packages (smoke-tested in CI); Idempotency-Key retries (when the server advertises a key lifetime); nested types (struct/list/map Parquet I/O and schema evolution, checked against Spark both ways and PyIceberg); netstandard2.0 builds of Core and Avro (tested by `Iceberg.Net.NetStandard.Tests`, consumed by a netstandard2.0 library in the package smoke test); remaining: typed producers via Parquet.SourceGenerator once its Iceberg profile lands ([gaps](parquet-sourcegenerator.md)) | Athena L3 green in a sandbox account (needs AWS, below); soak against Glue, REST, Polaris and JDBC ✅ in emulation |
-| **M2 — merge-on-read reads** ✅ | Read any table Athena/Spark/Trino have mutated | position deletes, DVs, Puffin, delete applicability, v2→v3 DV converter, NDV statistics, Spark- and Trino-written MoR tables, Spark v1 and schema/partition-evolved tables, v3 row lineage read, filter expressions with manifest/partition/metrics pruning | Spark + Trino + PyIceberg ✅; Athena-written DELETE/MERGE tables (AWS run pending) |
-| **M3 — row-level writes** ✅ | C# upserts / deletes without Athena | insert, upsert by key, group replacement, delete by key/predicate/expression with copy-on-write, position/DV and equality deletes (also across partition specs); single-snapshot RowDelta; re-plan-on-conflict serializability ([write-modes.md](write-modes.md)); `_row_id` preserved on v3 rewrites; key- and filter-based file pruning; Arrow `RecordBatch` API (`Iceberg.Net.Arrow`) | Spark, Trino and PyIceberg read our output ✅ (PyIceberg also our Arrow output); Athena (AWS pending) |
-| **M4 — maintenance & breadth** | Self-sufficient operations | ✅ snapshot expiry with file deletion, orphan-file cleanup, bin-pack and sort compaction (lineage kept), sorted writes (`ReplaceSortOrderAsync`; files record `sort_order_id`), merge-append and manifest rewrite, multi-table transactions (REST, JDBC), views (REST, JDBC V1 layout, in-memory; Trino reads ours and we read its); server-side scan planning (`RestCatalog.PlanTableScanAsync` + `ServerSideScan`; checked end to end against Gravitino and against plans Iceberg Java makes of Spark's tables and ours) | Spark reads compacted, merged, evolved and expired tables ✅ |
-
-
-### Release plan
-
-Releases are cut from `CHANGELOG.md` and published by `.github/workflows/release.yml` (dispatch; a dry run by default)
-with NuGet trusted publishing.
-
-| Release scope under review | Current package configuration | Notes |
-|---|---|---|
-| `0.0.1` (not cut) | `Core`, `Avro`, `Puffin`, `IO`, `Catalog`, `Data`, `Linq` currently packable | Capability scope and acceptance criteria pending; [baseline](capability-baseline.md) |
-| Not selected for packaging | `EntityFrameworkCore`, `Spark`, `Athena`, `Arrow` | Implemented; currently `IsPackable=false`; inclusion is a release-scope decision |
-| unpublished by choice | `RestServer` | Storage-location checks are implemented; run the server from source |
-
-### Next-phase design (phases A–G)
-
-These were designed together and built in parallel on one shared read contract (`ScanRequest`) and one UPDATE/MERGE
-shape.
-
-| Phase | Scope | State |
-|---|---|---|
-| **A. Conflict hardening** | Serializable overwrites against compaction, concurrent deletes and expiry; interleaving suite | ✅ |
-| **B. UPDATE and MERGE** | `UpdateAsync`, `MergeAsync` (all clauses, cardinality, v3 lineage), Spark MERGE equivalence | ✅ [update-merge.md](update-merge.md) |
-| **C. Read path** | Projection by field ID, row-group pruning, streaming, time travel with the snapshot's schema, metadata counts | ✅ [read-path.md](read-path.md) |
-| **D. Snapshot management** | Branches/tags, rollback, cherry-pick, fast-forward, branch writes (WAP), per-ref retention, metadata tables, change feed, partial-progress compaction, position-delete rewrite | ✅ [snapshot-management.md](snapshot-management.md) |
-| **E. Typed layer** | `Iceberg.Net.Linq`: mapping by field ID, LINQ provider, typed writes in EF Core's bulk shape | ✅ [linq.md](linq.md) |
-| **F. EF Core provider** | Non-relational provider over phase E: model, queries, `ExecuteUpdate`/`ExecuteDelete`, `SaveChanges` | ✅ [efcore.md](efcore.md) (`SaveChanges` across tables is one catalog transaction where the catalog has them; table by table on Glue, or refused with `RequireAtomicSaveChanges`) |
-| **G. Ecosystem** | DuckDB oracle, OpenTelemetry, Spark procedure helpers and job submission, Athena helpers, a REST catalog server | 🟡 see below |
-
-Phase G, piece by piece:
-
-| Piece | State | Where |
-|---|---|---|
-| OpenTelemetry traces and metrics (scans, commits with attempts/retries/outcome, catalog calls) | ✅ | [telemetry.md](telemetry.md), `IcebergTelemetry`, `TelemetryTests` |
-| Spark procedure SQL (rewrite data / position deletes / manifests, expire, orphans, snapshot and WAP procedures, changelog view, …) | ✅ run through Spark 4 + Iceberg 1.12 | [spark-and-athena.md](spark-and-athena.md), `Iceberg.Net.Spark`, `SparkProcedureOracleTests` |
-| Job submission: EMR Serverless and Glue `StartJobRun` of a generated script | 🟡 real SDK clients against moto end to end (staging in moto S3, Glue `CreateJob`, `StartJobRun`, polling, EMR cancel), and the staged job then run by Spark 4 + Iceberg 1.12 the way the service would, on a Glue table in moto (`SparkJobServiceEmulator`); left for AWS: the service's own execution (EMR 7 / Glue 5 images, IAM, EMRFS) and run states that follow the outcome | `EmrServerlessSqlJobRunner`, `GlueSqlJobRunner`, `ManagedSparkJobTests` |
-| Spark Connect | ⬜ not planned (no .NET client) | [spark-and-athena.md](spark-and-athena.md#running-a-script-on-emr-serverless-or-glue) |
-| Athena SQL (CREATE TABLE … `table_type`=ICEBERG, OPTIMIZE, VACUUM, properties, time travel) and runner | 🟡 query SQL (SELECT, time travel by version and timestamp, quoting, the six metadata tables) run by Trino 478 on our tables; runner with the real SDK client against moto's Athena (polling, injected results, paging with shim 3, a stopped query). Athena-only statements (Hive DDL, OPTIMIZE, VACUUM, TBLPROPERTIES) are unit-tested only; their Trino dialect (`TrinoSql`) runs on Trino. Real Athena with the AWS run (#4) | `Iceberg.Net.Athena`, `AthenaSqlOnTrinoTests`, `AthenaRunnerEmulationTests` |
-| DuckDB oracle | ✅ reads our CoW, position-delete, equality-delete and DV tables; skips where the extension cannot load | `interop/duckdb_oracle.py`, `DuckDbCrossEngineTests` |
-| REST catalog server (ASP.NET Core, SQL/in-memory stores, bearer/OAuth, multi-table transactions, server-side and incremental scan planning, role grants, STS, Azure SAS and GCS downscoped-token credential vending, S3 remote signing, `Idempotency-Key` and plan IDs shared across instances) | ✅ our client, PyIceberg and Spark against it (both plan scans through it, and sign S3 requests through it on a moto that checks signatures); incremental plans against Spark's incremental reads; STS vending against moto's STS, SAS vending against Azurite, GCS token exchange against a scripted STS with PyIceberg and Iceberg Java sending the vended tokens | [rest-server.md](rest-server.md), `Iceberg.Net.RestServer` |
-
-Phase G progress: the REST catalog server is built ([rest-server.md](rest-server.md)). It runs as the `dotnet-rest`
-conformance kind and is checked against PyIceberg and Spark.
-
-Gaps the phases left open:
-- The EMR Serverless, Glue and Athena runners run with the real SDK clients against moto, and the staged Spark job runs
-  in Spark against moto's Glue and S3; Athena's query SQL runs on Trino. Still AWS-only (#4): EMR/Glue executing a run
-  themselves (their images, IAM roles, EMRFS, Glue's `--conf` handling) and reporting its real outcome; Glue
-  `UpdateJob` and `BatchStopJobRun` (moto 5.2.4 lacks both; faked-client tests only); Athena's own engine for its Hive
-  DDL, `OPTIMIZE`, `VACUUM` and table properties, and Athena reading our tables / writing ones we read.
-- The REST server's GCS tokens have not met Google: the exchange request follows Google's documented format and
-  PyIceberg and Iceberg Java use the tokens, but no real STS has issued one and no bucket has enforced its role or
-  prefix condition (fake-gcs-server ignores authentication; needs a GCP project). Its ADLS directory SAS is checked
-  against the Azure SDK only (Azurite has no hierarchical namespace), and it signs S3 only, for tables that exist
-  (Spark's `DROP TABLE … PURGE` deletes files after the drop and cannot be signed).
-- The change feed is Spark-checked only for tables without delete files (Java's changelog scan refuses them); our
-  replay test covers the rest.
-
-Closed in the second build-out: nested UPDATE, ranged Parquet reads, delete files after a schema change, cherry-pick
-across partition specs, strictly increasing snapshot timestamps, the manifest abstraction, and the three LINQ gaps
-(pruned residual deletes, kept field IDs, time-travel pushdown on renamed columns). Since then: nested UPDATE/MERGE
-and cherry-pick across partition specs are Spark-checked (one difference fixed: a replayed overwrite no longer records
-`replace-partitions`), and Avro data and delete files are streamed in ranged chunks with read-ahead instead of
-fetched whole.
-
-Closed since: atomic `SaveChanges` across tables. `TableMutations.StageMergeAsync` / `StageUpdateAsync` stage a
-mutation, and `StagedCommit.CommitAllAsync` commits several in one `CommitTransactionAsync`, re-planning all of them
-after a conflict ([update-merge.md](update-merge.md#staged-commits-across-tables)). The REST server gained scan
-planning (PyIceberg and Spark plan through it), role authorization, STS credential vending and `Idempotency-Key` replay
-([rest-server.md](rest-server.md)), then remote signing, incremental scan planning, Azure SAS vending, and idempotency
-keys and plan IDs kept in its database so several instances share them. v4 preparation: a typed column-statistics model that pruning runs on, the
-`content_stats` layout, the `file` type and the Mumbling bitmap codec ([iceberg-v4.md](iceberg-v4.md)).
-
-### Upstream changes to plan for (from the spec-drift check)
-
-`python tools/spec_trace.py drift` compares apache/iceberg `main` with the sections pinned at the 1.12.0 release.
-Today it reports the in-progress **v4** work. Two items affect our design:
-
-What each v4 proposal would mean for this library, its status, and the plan are in [iceberg-v4.md](iceberg-v4.md).
-In short:
-
-- **v4 allows only deletion vectors for new row-level deletes**: no new equality deletes *and* no new position-delete
-  files (existing v2/v3 ones must still be applied). When v4 support lands (we read and write up to v3 today), `DeleteStrategy.EqualityDeletes`
-  must refuse v4 tables, and producers that rely on
-  equality deletes for cheap upserts need a v4 answer: deletion vectors after a key lookup, which our
-  `PositionDeletes` strategy already does.
-- **Manifests are being restructured**: a root manifest replaces the manifest list, manifests become Parquet with a
-  new `tracked_file` schema, and there are manifest deletion vectors, typed content stats and relative paths. None of
-  this affects v1–v3 tables, but it is the biggest change to plan for if we adopt v4.
-- **Done ahead of v4** (each pays off or is testable now): strictly increasing snapshot timestamps, the manifest
-  abstraction (`ManifestStore`), the typed column-statistics model with the v4 `content_stats` layout (pruning runs on
-  it), the `file` type in schemas (refused below v4), and the Mumbling bitmap codec for manifest deletion vectors.
-
-## Verification roadmap
+## Verification paths
 
 Status: ✅ built and running in CI · 🟡 built, the rest needs something external · ⏳ not started.
 
@@ -176,7 +73,7 @@ Runs when dispatched in `.github/workflows/mutation.yml` (Puffin, and Core's tra
 
 ## Needs action outside this repository
 
-1. **AWS sandbox for CI** (#4, #6, #7, #13, M1): an OIDC role trusted by this repository, with S3 on the regression
+1. **AWS sandbox for CI** (#4, #6, #7, #13): an OIDC role trusted by this repository, with S3 on the regression
    prefix, Glue on `regr_*` databases and Athena on one workgroup; set the repository variables listed in row 4.
    Dispatch the AWS workflow after configuring it; no nightly schedule is configured.
 2. **S3 lifecycle rule** on the regression prefix (expire after 3 days) as a backstop for runs that die before their
@@ -190,21 +87,3 @@ Runs when dispatched in `.github/workflows/mutation.yml` (Puffin, and Core's tra
    [#712](https://github.com/rtkelly-labs/Parquet.SourceGenerator/pull/712); bump the test pin from 0.0.3 once a
    release carries them; [gaps](parquet-sourcegenerator.md)).
 
-## Repository split
-
-Completed in October 2026: the project lives in `rtkelly-labs/Iceberg.NET`, with its own SDK pin, build settings,
-tools and CI workflows. Keep the repository self-contained; code must not reference the original parent repository.
-
-## Open questions
-
-1. **Package boundary for non-.NET 10 consumers.** Some consumer services are `net472`. `Core` and `Avro` now also
-   build for `netstandard2.0` (metadata, manifests, expressions, transforms on .NET Framework 4.6.2+), with
-   PolySharp and a small `Compat`/`Polyfills` layer; `DateOnly`/`TimeOnly` overloads exist only on .NET 6+. Going
-   further (Data, Catalog: writing tables from net472) needs ParquetSharp's `net471` build and the AWS SDK's
-   `net472` one; decide when a net472 producer is in scope.
-2. **Arrow as the public row API** (M3) vs keeping `object?[]` for simple producers — likely both. Both exist now,
-   for every type including struct/list/map (Arrow output matches PyIceberg's `to_arrow()`).
-3. **Upstream?** An Apache `iceberg-dotnet` does not exist; if this matures, proposing it upstream (or contributing
-   to an existing community effort) would share the maintenance cost. Decide after M2.
-4. **v4 adoption**: whether producers that use equality deletes move to deletion vectors before v4 tables
-   appear in our estate (see "Upstream changes to plan for").

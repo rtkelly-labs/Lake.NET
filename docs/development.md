@@ -1,9 +1,6 @@
-# Handover
+# Development
 
-Iceberg.NET is a self-contained .NET implementation of Apache Iceberg, maintained in
-[`rtkelly-labs/Iceberg.NET`](https://github.com/rtkelly-labs/Iceberg.NET). The repository split, .NET 10 migration
-and initial hardening are complete. Start with [AGENTS.md](../AGENTS.md), then [roadmap.md](roadmap.md) for delivery
-and verification plans. Check GitHub for current branches, pull requests and CI results.
+How to build, test, land and release changes. Check GitHub for current branches, pull requests and CI results.
 
 ## What is implemented
 
@@ -87,21 +84,3 @@ and [emulation.md](emulation.md) for engine flags and fidelity shims. Important 
 - Keep temporary files and worktrees in the gitignored `temp/` directory and local task tracking in `TODO.md`.
 - Clean build outputs only under `src/` and `tests/`; deleting every directory named `bin` also destroys
   `interop/.venv/bin`.
-
-## Remaining work
-
-The [roadmap](roadmap.md) records the broader gaps. The immediate follow-ups after release preparation are:
-
-- Regenerate fixtures that still embed the old fixture-root name; compressed Avro cannot be repaired by text replacement.
-- Add fuzz seeds for zstd Puffin blobs, Roaring run containers and zero-width Avro schemas.
-- Cap stored idempotent responses per principal in the REST server.
-- Configure Dependabot version updates (in addition to security updates).
-
-External setup remains necessary for the [AWS workflow](../.github/workflows/aws.yml): an OIDC role, S3 regression
-prefix with a three-day lifecycle, Glue access and an Athena v3 workgroup, plus the workflow's repository variables.
-Then run real Athena, Glue and managed Spark jobs, and choose production tables for read-only shadowing.
-GCS credential vending also needs one run against a real bucket; current checks use a scripted STS exchange.
-
-The [upstream tickets](upstream/README.md) remain drafts. Raise the Parquet.SourceGenerator test pin when a
-release includes field IDs, local timestamps and INT32 dates. Continue v4 support in the order described in
-[iceberg-v4.md](iceberg-v4.md#plan).

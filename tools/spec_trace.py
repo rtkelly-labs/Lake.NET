@@ -391,7 +391,7 @@ def cmd_drift(ref: str, source: str | None, acknowledge: bool) -> int:
     elif unreviewed:
         report += [
             f"{unreviewed} change(s) marked 🆕 have not been reviewed. Assess each against the implementation and "
-            "tests (docs/roadmap.md), then either re-pin to a release that contains them "
+            "tests (docs/spec-coverage.md), then either re-pin to a release that contains them "
             "(`python tools/spec_trace.py snapshot --ref <tag>` + `matrix`) or record the review with "
             "`python tools/spec_trace.py drift --acknowledge`."
         ]

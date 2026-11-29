@@ -82,7 +82,7 @@ On `CommitFailedException` it refreshes, rebuilds 3–4 on the new parent and re
 (`commit.retry.*` table properties, Java defaults). After success it deletes artefacts from failed attempts
 that the winning snapshot does not reference. Appends never conflict semantically, so they always succeed
 after retry; overwrites currently re-evaluate their predicate against the new parent (snapshot isolation).
-Serializable validation for overwrites/deletes (Java's `validateNoConflictingData`) is roadmap item M2.
+Serializable validation for overwrites/deletes (Java's `validateNoConflictingData`) is not built yet.
 
 ## Reading
 
