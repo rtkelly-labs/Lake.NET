@@ -1,12 +1,11 @@
 # Verification
 
 The 13 paths that show the library is correct and stays correct: what each one checks, the defects they have
-found, mutation scores, and what needs setting up outside this repository. [regression-suite.md](regression-suite.md)
-says how to run them.
+found, and mutation scores. [regression-suite.md](regression-suite.md) says how to run them.
 
 ## Verification paths
 
-Status: ✅ built and running in CI · 🟡 built, the rest needs something external · ⏳ not started.
+Status: ✅ built and running in CI · 🟡 built, the rest needs something external.
 
 | # | Path | Status | What is built | What is left | Needs from outside this repo |
 |---|---|---|---|---|---|
@@ -55,9 +54,8 @@ Each of these reproduced with the tests listed, and was fixed:
 ## Mutation testing
 
 `cd mutation && dotnet stryker --config-file stryker-puffin.json` (about half an hour; nothing else may build the
-solution while it runs, because Stryker swaps the mutated assembly into the test output). The score is the share of
-injected bugs (flipped conditions, changed arithmetic and constants, removed statements) that at least one L0 test
-catches.
+solution meanwhile: Stryker swaps the mutated assembly into the test output). The score is the share of injected
+bugs that at least one L0 test catches.
 
 | Project | Mutants | Killed | Survived | No coverage | Score | Date |
 |---|---|---|---|---|---|---|
@@ -70,20 +68,3 @@ catches.
 
 Runs when dispatched in `.github/workflows/mutation.yml` (Puffin, and Core's transforms and expressions via
 `stryker-core.json`), uploading the reports.
-
-## Needs action outside this repository
-
-1. **AWS sandbox for CI** (#4, #6, #7, #13): an OIDC role trusted by this repository, with S3 on the regression
-   prefix, Glue on `regr_*` databases and Athena on one workgroup; set the repository variables listed in row 4.
-   Dispatch the AWS workflow after configuring it; no nightly schedule is configured.
-2. **S3 lifecycle rule** on the regression prefix (expire after 3 days) as a backstop for runs that die before their
-   cleanup (`DropTable(purge)` deletes every reachable file).
-3. **Shadow tables**: choose the production tables to shadow-read nightly (`ICEBERG_SHADOW_TABLES`). The tool only
-   reads.
-4. **Upstream issues** (proposed tickets, none filed: [upstream/README.md](upstream/README.md)): Parquet.Net group field IDs ([drafted](upstream/parquet-net-group-field-ids.md), patch
-   verified), PyIceberg reading a null `list<struct>` as empty ([drafted](upstream/pyiceberg-null-list-of-struct.md)), Gravitino
-   misattributing deletion vectors in scan plans ([drafted](upstream/gravitino-dv-references.md))
-   (the Parquet.SourceGenerator Iceberg columns, field IDs, local timestamps and INT32 dates, were merged as
-   [#712](https://github.com/rtkelly-labs/Parquet.SourceGenerator/pull/712); bump the test pin from 0.0.3 once a
-   release carries them; [gaps](parquet-sourcegenerator.md)).
-
