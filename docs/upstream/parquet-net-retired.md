@@ -54,7 +54,8 @@ the page may not stay up, and the site refuses automated fetches. It was copied 
 Checked on 2026-11-23:
 
 - **History:** upstream `master` up to its last commit, `658e1caf` "LLM stance update" (2026-10-26T12:11:50Z). The
-  fork was created the next day, 2026-10-27, so it missed nothing.
+  fork was created the next day, 2026-10-27, so it missed nothing. That commit is kept as the branch
+  `original-master`, which a `Frozen Branches` ruleset stops anyone updating or deleting (checked 2026-12-01).
 - **Tags:** all 143 of upstream's tags, up to `6.1.0`. That was the last Parquet.Net release, published to NuGet on
   2026-08-11.
 - **Branches:** upstream's other branches as well, e.g. `feature/variant-encoding` and `copilot/sub-pr-682`.
@@ -71,12 +72,11 @@ Checked on 2026-11-23:
   recorded changes so it could follow upstream. There is no upstream to follow now, so that purpose is gone.
   The structure is still worth keeping. `658e1caf` becomes a fixed base, and oxbow can still rebuild the
   `lake(NNNN)` stack on top of it from its record, in the same way every time: reordering, folding in `fixup!`
-  commits, splitting or dropping a change. That keeps each change separate and easy to review. The
-  `aloneguid/parquet-dotnet` upstream recorded in rig and oxbow stays as a record of where the code came from;
-  nothing can be fetched from it.
-- **The fork's parent on GitHub is wrong.** With the original repository deleted, GitHub re-rooted the fork network
-  at `TikiBill/parquet-dotnet`, an unrelated copy last pushed in 2020. GitHub Support can detach the fork if that
-  matters.
+  commits, splitting or dropping a change. That keeps each change separate and easy to review. Nothing can be
+  fetched from `aloneguid/parquet-dotnet`; `original-master` is the base to build on and compare against.
+- **It is no longer a GitHub fork.** With the original repository deleted, GitHub first re-rooted the fork network
+  at `TikiBill/parquet-dotnet`, an unrelated copy last pushed in 2020. The repository is now detached: GitHub
+  reports it with no parent and not as a fork (checked 2026-12-01).
 - **The upstream proposal is moot.** The [group field IDs proposal](parquet-net-group-field-ids.md) has nowhere to
   be filed. If we still want it, it becomes a change in the fork.
 - **Respect the author's position.** The author chose not to hand the project to anyone. Lake.Parquet already ships
