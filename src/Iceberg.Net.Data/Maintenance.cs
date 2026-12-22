@@ -215,6 +215,8 @@ public static class Maintenance
         referenced.UnionWith(m.Statistics.Select(s => s.StatisticsPath));
         referenced.UnionWith(m.PartitionStatistics.Select(s => s.StatisticsPath));
         var keep = referenced.Select(TableLocations.Normalise).ToHashSet(StringComparer.Ordinal);
+        // 0.0.1-alpha.1 percent-decoded file: locations, so its tables hold escaped names decoded on disk. Not orphans.
+        keep.UnionWith(referenced.Where(l => l.StartsWith("file:", StringComparison.Ordinal)).Select(l => TableLocations.Normalise(Uri.UnescapeDataString(l))));
 
         var cutoff = DateTime.UtcNow - age;
         var orphans = new List<string>();

@@ -36,4 +36,35 @@ public sealed class TableLocationsTests
     [InlineData("/wh/db.db/t")]
     [InlineData("file:///wh/t")]
     public void Locations_below_a_root_are_safe(string location) => TableLocations.RequireSafeRoot(location);
+
+    [Theory]
+    [InlineData("file:///C:/wh/a%2Fb", "C:/wh/a%2Fb", "/C:/wh/a%2Fb")]
+    [InlineData("file://C:/wh/f", "C:/wh/f", "/wh/f")]
+    [InlineData("file:///C:/wh\\f", "C:/wh/f", "/C:/wh\\f")]
+    [InlineData("file://server/share/a%2Fb", "//server/share/a%2Fb", "/share/a%2Fb")]
+    [InlineData("file://localhost/wh/f", "/wh/f", "/wh/f")]
+    public void A_file_location_keeps_its_drive_or_server_on_Windows(string location, string windows, string elsewhere)
+    {
+        Assert.Equal(windows, Iceberg.Net.IO.LocalFileIO.PathOf(location, windows: true));
+        Assert.Equal(elsewhere, Iceberg.Net.IO.LocalFileIO.PathOf(location, windows: false));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("file:")]
+    [InlineData("file://")]
+    public async Task A_listing_names_files_as_the_prefix_is_spelled(string scheme)
+    {
+        var dir = Directory.CreateTempSubdirectory("iceberg-list").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(dir, "data"));
+            await File.WriteAllTextAsync(Path.Combine(dir, "data", "a%2Fb"), "x");
+            var prefix = scheme + dir.Replace('\\', '/') + "/";
+            var listed = new List<string>();
+            await foreach (var f in new Iceberg.Net.IO.LocalFileIO().ListAsync(prefix)) listed.Add(f.Location);
+            Assert.Equal([prefix + "data/a%2Fb"], listed);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
 }
