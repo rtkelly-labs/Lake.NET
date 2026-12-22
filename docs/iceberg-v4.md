@@ -56,27 +56,23 @@ These neighbouring specs are not tied to v4, but are new and relevant to the sam
 - `format/expressions-spec.md`: a JSON form of expressions, which REST scan planning already uses.
 - `format/udf-spec.md`: SQL UDFs.
 
-## Plan
+## What is built
 
-1. **Now, because it pays off on v3 as well:**
-   - ~~**Strictly increasing snapshot timestamps**~~, enforced by `SnapshotProducer` and checked by `TableValidator` (done).
-   - ~~**A manifest abstraction**~~ (done): `ManifestStore` and `IManifestFormat`, so a v4 Parquet implementation
-     slots in beside the Avro one.
-   - ~~**A typed column-statistics model**~~ (done): `ColumnStats` / `ContentStats` with the v1–v3 byte maps as one
-     serialization and the v4 `content_stats` layout (`ContentStatsLayout`) as the other. File-metrics and row-group
-     pruning work against it. The LINQ count path needs nothing: it sums record counts and has no bound-based path.
-   - ~~**The `file` type in schemas**~~ (done): `FileType`, refused below v4.
-   - ~~**The Mumbling bitmap codec**~~ (done, moved up from step 2 because the spec has test vectors):
-     `MumblingBitmap` under the `Corruption` contract.
-   - **Producer guidance**: prefer deletion vectors (or copy-on-write) to equality deletes on new v3 tables, so
-     there is nothing to convert at upgrade time.
-2. **When Java writes complete v4 tables**, which is the earliest point there is anything to check against:
-   - **Read v4 first**, from Java-written fixtures committed like the Spark ones: root manifests, Parquet manifests,
-     colocated DVs, manifest DVs, relative paths, typed stats.
-   - Then **write v4**, with Spark reading the result, as v3 was proven.
-3. **When engines read v4:** an upgrade path (`upgrade-format-version` to 4) with the deletion-vector-only write rules,
-   an equality-delete-to-DV converter, the tree maintenance operation, and the single-file commit path.
-4. **When column updates settle:** column files in `UpdateAsync` and `MergeAsync`, and stitching in the read path.
+Preparation that pays off on v3 as well:
+
+- Strictly increasing snapshot timestamps, enforced by `SnapshotProducer` and checked by `TableValidator`.
+- A manifest abstraction: `ManifestStore` and `IManifestFormat`, so a v4 Parquet implementation slots in beside the
+  Avro one.
+- A typed column-statistics model: `ColumnStats` / `ContentStats` with the v1–v3 byte maps as one serialization and
+  the v4 `content_stats` layout (`ContentStatsLayout`) as the other. File-metrics and row-group pruning work against
+  it. The LINQ count path needs nothing: it sums record counts and has no bound-based path.
+- The `file` type in schemas: `FileType`, refused below v4.
+- The Mumbling bitmap codec: `MumblingBitmap` under the `Corruption` contract, checked against the spec's test vectors.
+
+Not built yet: reading and writing v4 tables, which needs Java-written v4 tables to check against; the upgrade to v4
+with its deletion-vector-only write rules, an equality-delete-to-DV converter, tree maintenance and single-file
+commits; and column files in `UpdateAsync` and `MergeAsync`. Producers on v3 should already prefer deletion vectors
+or copy-on-write to equality deletes, so there is nothing to convert at upgrade time.
 
 ## Decisions for adopters
 
