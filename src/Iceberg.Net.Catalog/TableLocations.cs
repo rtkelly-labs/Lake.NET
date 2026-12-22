@@ -70,11 +70,25 @@ public static class TableLocations
             throw new ArgumentException($"{what} '{name}' cannot be used in a storage path", nameof(name));
     }
 
-    /// <summary>One spelling per location: <c>s3a://</c>/<c>s3n://</c> as <c>s3://</c>, <c>file:</c> URIs as local paths.</summary>
-    public static string Normalise(string location)
+    /// <summary>
+    /// One spelling per location: <c>s3a://</c>/<c>s3n://</c> as <c>s3://</c>, <c>file:</c> URIs as local paths, and on
+    /// Windows local paths with <c>/</c> separators and an upper-case drive letter. Metadata builds paths with <c>/</c>
+    /// while a Windows directory listing returns <c>\</c>, so without the last step orphan cleanup would take every live
+    /// file for an orphan.
+    /// </summary>
+    public static string Normalise(string location) => Normalise(location, OperatingSystem.IsWindows());
+
+    /// <summary><see cref="Normalise(string)"/> with the Windows rules on or off, so both can be tested anywhere.</summary>
+    public static string Normalise(string location, bool windowsPaths)
     {
         if (location.StartsWith("s3a://", StringComparison.Ordinal) || location.StartsWith("s3n://", StringComparison.Ordinal)) return "s3://" + location[6..];
-        return LocalFileIO.PathOf(location);
+        if (IO.StorageScheme.Of(location) is not (null or "file")) return location;
+        // Read literally (LocalFileIO.PathOf): engines put their own escapes in locations, and a file is on disk under them.
+        var local = IO.LocalFileIO.PathOf(location, windowsPaths);
+        if (!windowsPaths) return local;
+        local = local.Replace('\\', '/');
+        if (local.Length >= 2 && local[1] == ':' && char.IsAsciiLetter(local[0])) local = char.ToUpperInvariant(local[0]) + local[1..];
+        return local;
     }
 
     private static bool HasDotSegment(string normalised) => PathPart(normalised).Split('/', '\\').Any(s => s is "." or "..");

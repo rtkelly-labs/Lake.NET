@@ -2,7 +2,7 @@
 # Coverage-guided fuzzing of one decoder with SharpFuzz + libFuzzer (see docs/regression-suite.md, "Fuzzing").
 #
 #   tools/fuzz.sh <target> [seconds]     targets: metadata view-metadata manifest-list manifest puffin
-#                                                 deletion-vector roaring mumbling theta
+#                                                 deletion-vector roaring mumbling theta avro
 #                                                 rest-commit rest-transaction (REST server request bodies)
 #
 # Needs clang with the libFuzzer runtime (Ubuntu: apt-get install clang libclang-rt-18-dev). Builds
@@ -66,6 +66,8 @@ case $target in
   # Request bodies, hand-written (tests/Iceberg.Net.Fuzz/seeds/<target>), for tables the target creates.
   rest-commit|rest-transaction) for f in tests/Iceberg.Net.Fuzz/seeds/"$target"/*.json; do seed "$f"; done ;;
   theta) while IFS= read -r f; do seed "$f"; done < <(fixtures_matching '/theta-[^/]*\.bin$') ;;
+  # Avro object container files: every data and metadata .avro among the fixtures.
+  avro) while IFS= read -r f; do seed "$f"; done < <(fixtures_matching '\.avro$') ;;
   *) echo "unknown target $target" >&2; exit 2 ;;
 esac
 echo "$target: $(ls "$seeds" | wc -l) seeds, $(ls "$corpus" | wc -l) inputs from earlier runs"
