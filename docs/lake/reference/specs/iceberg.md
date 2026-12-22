@@ -498,7 +498,7 @@ Pinned at `apache-iceberg-1.12.0` (anchor = `sections.json` key):
   [Gzip naming][s-gz]
 - [Puffin spec][puffin] (`deletion-vector-v1`, `apache-datasketches-theta-v1`) · [View spec][view] · REST OpenAPI:
   `docs/spec/open-api/rest-catalog-open-api.json`, deviations in `docs/spec/openapi-deviations.json`
-- In-repo: [spec-coverage.md](../../../spec-coverage.md) · [spec-traceability.md](../../../spec-traceability.md) ·
+- In-repo: [spec-coverage.md](../../../spec-coverage.md) ·
   [iceberg-v4.md](../../../iceberg-v4.md) · [puffin.md](../../../puffin.md) · [read-path.md](../../../read-path.md) ·
   [write-modes.md](../../../write-modes.md) · [update-merge.md](../../../update-merge.md) ·
   [snapshot-management.md](../../../snapshot-management.md) · [catalogs.md](../../../catalogs.md) ·

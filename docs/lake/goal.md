@@ -1,8 +1,8 @@
 # Lake.NET: the goal
 
 **Status:** agreed direction, partly built. This page defines what "done" means for the whole project, so that every
-pull request can say which part of the goal it moves. The vision (why) is [VISION.md](../../VISION.md); the plan
-(how) is this folder's [README](README.md); the gaps measured against this goal are in
+pull request can say which part of the goal it moves. The vision (why) is `VISION.md` and the plan
+(how) is this folder's `README.md` (both added by #46); the gaps measured against this goal are in
 [verification/gap-review-2026-10.md](verification/gap-review-2026-10.md).
 
 ## The goal
