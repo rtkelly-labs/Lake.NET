@@ -86,8 +86,9 @@ internal static class RestTargets
     {
         public static async Task<Tables> CreateAsync()
         {
-            var root = Path.Combine(Path.GetTempPath(), $"iceberg-fuzz-rest-{Environment.ProcessId}");
-            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+            // tools/fuzz.sh runs in the repository root, whose temp directory is git-ignored (AGENTS.md).
+            var root = Path.GetFullPath(Path.Combine("temp", $"fuzz-rest-{Environment.ProcessId}"));
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); };
             var options = new RestServerOptions { Warehouse = Path.Combine(root, "warehouse"), DefaultFormatVersion = 2 };
             var io = new LocalFileIO();
             var service = new CatalogService(new InMemoryCatalogStore(), io, options);
