@@ -217,14 +217,27 @@ public sealed class ChaosPropagationTests
         {
             var report = new
             {
-                experiment, run, formatVersion, traceId = pipeline.TraceId.ToString(), pipelineSpanId = pipeline.SpanId.ToString(), passed,
-                faults, callerExceptions = callerError is null ? [] : ExceptionChain(callerError).Select(error => error.GetType().FullName).ToArray(),
+                experiment,
+                run,
+                formatVersion,
+                traceId = pipeline.TraceId.ToString(),
+                pipelineSpanId = pipeline.SpanId.ToString(),
+                passed,
+                faults,
+                callerExceptions = callerError is null ? [] : ExceptionChain(callerError).Select(error => error.GetType().FullName).ToArray(),
                 resolutionFailure = (callerError as CommitStateUnknownException)?.ResolutionFailure?.GetType().FullName,
-                rows, verificationError,
+                rows,
+                verificationError,
                 spans = spans.Select(span => new
                 {
-                    name = span.OperationName, traceId = span.TraceId.ToString(), spanId = span.SpanId.ToString(), parentSpanId = span.ParentSpanId.ToString(),
-                    status = span.Status.ToString(), startedUtc = span.StartTimeUtc, durationMs = span.Duration.TotalMilliseconds, tags = span.TagObjects.ToDictionary(),
+                    name = span.OperationName,
+                    traceId = span.TraceId.ToString(),
+                    spanId = span.SpanId.ToString(),
+                    parentSpanId = span.ParentSpanId.ToString(),
+                    status = span.Status.ToString(),
+                    startedUtc = span.StartTimeUtc,
+                    durationMs = span.Duration.TotalMilliseconds,
+                    tags = span.TagObjects.ToDictionary(),
                     events = span.Events.Select(item => new { name = item.Name, timestamp = item.Timestamp, tags = item.Tags.ToDictionary() }),
                 }),
                 measurements = metrics.ToArray(),

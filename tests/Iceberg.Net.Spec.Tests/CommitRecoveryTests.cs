@@ -18,7 +18,7 @@ public sealed class CommitRecoveryTests : IDisposable
         _warehouse = Path.Combine(root.FullName, "temp", "commit-recovery", Guid.NewGuid().ToString("N"));
     }
 
-    private static async Task<Table> CreateAsync(UncertainCommitCatalog catalog, string name = "events", Dictionary<string, string>? extra = null)
+    private static async Task<Table> CreateAsync(InMemoryCatalog catalog, string name = "events", Dictionary<string, string>? extra = null)
     {
         if (!await catalog.NamespaceExistsAsync(Namespace.Of("recovery"))) await catalog.CreateNamespaceAsync(Namespace.Of("recovery"));
         var properties = new Dictionary<string, string>
@@ -167,6 +167,51 @@ public sealed class CommitRecoveryTests : IDisposable
             await TableValidator.AssertValidAsync(fresh, new ValidationOptions { Deep = true, AllSnapshots = true });
         }
         Assert.All(catalog.UncertainFiles, path => Assert.True(File.Exists(path), path));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Cancellation_after_the_catalog_applied_a_commit_does_not_report_it_as_failed(int tables)
+    {
+        using var catalog = new CancelAfterSwapCatalog(_warehouse);
+        using var cancel = new CancellationTokenSource();
+        var loaded = new List<Table>();
+        for (var i = 0; i < tables; i++) loaded.Add(await CreateAsync(catalog, "t" + i));
+        catalog.Conflicts = 1; // so the producer has files of an abandoned attempt to clean up
+        catalog.Cancel = cancel;
+        if (tables == 1) await TableMutations.InsertAsync(loaded[0], [[1L]], ct: cancel.Token);
+        else
+        {
+            var stages = new List<StagedCommit>();
+            foreach (var table in loaded)
+                stages.Add(await StagedCommit.StageAsync(table, async ct => SnapshotProducer.Append(table).AddFiles(await TableWriter.WriteAsync(table, [[1L]], ct))));
+            await StagedCommit.CommitAllAsync(stages, cancel.Token);
+            Assert.All(stages, stage => Assert.True(stage.IsCommitted));
+        }
+        Assert.True(cancel.IsCancellationRequested);
+        foreach (var table in loaded)
+            Assert.Equal(new long[] { 0, 1 }, (await TableScan.ReadAllAsync(await catalog.LoadTableAsync(table.Identifier))).Select(row => (long)row[0]!).Order());
+    }
+
+    /// <summary>Reject some swaps as conflicts, then cancel the caller's token right after one is applied.</summary>
+    private sealed class CancelAfterSwapCatalog(string warehouse) : InMemoryCatalog(warehouse)
+    {
+        public int Conflicts { get; set; }
+        public CancellationTokenSource? Cancel { get; set; }
+
+        private async Task SwapAsync(Func<Task> swap)
+        {
+            if (Cancel is not null && Conflicts-- > 0) throw new CommitFailedException("Injected conflict");
+            await swap();
+            Cancel?.Cancel();
+        }
+
+        protected override Task SwapMetadataLocationAsync(TableIdentifier id, string? expected, string newLocation, TableMetadata metadata, CancellationToken ct) =>
+            SwapAsync(() => base.SwapMetadataLocationAsync(id, expected, newLocation, metadata, ct));
+
+        protected override Task SwapMetadataLocationsAsync(IReadOnlyList<MetadataSwap> swaps, CancellationToken ct) =>
+            SwapAsync(() => base.SwapMetadataLocationsAsync(swaps, ct));
     }
 
     public void Dispose()

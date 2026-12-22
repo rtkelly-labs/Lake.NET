@@ -15,6 +15,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The project is relicensed from MIT to the Apache License 2.0, ahead of the rename to Lake.NET (`VISION.md`). A
   `NOTICE` file credits Apache Iceberg and ships in every package. Packages already published (`0.0.1-alpha.1`)
   stay under MIT.
+- **Breaking:** a commit whose outcome is not known is never sent again. After a server error, a lost response or a
+  cancellation during the commit, the table is read to look for the snapshot: found means committed, not found (or
+  unreadable) throws `CommitStateUnknownException`, keeps every file that was written and refuses to replay the
+  producer or staged commit. `commit.status-check.*` sets the reads; `commit.retry.total-timeout-ms` now bounds
+  retries (`docs/stability-and-retries.md`).
+- **Breaking:** a write planned before the table's schema changed is refused instead of committed on the new schema.
+
+### Fixed
+
+- Cancelling, or failing to read a manifest, after the catalog applied a commit no longer reports it as failed, which
+  led callers to write the same rows twice.
 
 ### Security
 

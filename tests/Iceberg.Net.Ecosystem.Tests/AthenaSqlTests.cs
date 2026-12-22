@@ -46,7 +46,9 @@ public sealed class AthenaSqlTests
         var spec = PartitionSpec.BuilderFor(Schema).Day("event_ts").Bucket("id", 16).Truncate("name", 4).Build();
         var sql = AthenaSql.CreateTable(Events, Schema, "s3://lake/analytics/events", spec, new AthenaIcebergProperties
         {
-            VacuumMaxSnapshotAgeSeconds = 86400, OptimizeRewriteDeleteFileThreshold = 10, WriteCompression = "zstd",
+            VacuumMaxSnapshotAgeSeconds = 86400,
+            OptimizeRewriteDeleteFileThreshold = 10,
+            WriteCompression = "zstd",
         });
         Assert.Equal("""
             CREATE TABLE `analytics`.`events` (
@@ -209,7 +211,8 @@ public sealed class AthenaSqlTests
                 {
                     Status = new QueryExecutionStatus
                     {
-                        State = QueryExecutionState.FAILED, StateChangeReason = "ICEBERG_COMMIT_ERROR",
+                        State = QueryExecutionState.FAILED,
+                        StateChangeReason = "ICEBERG_COMMIT_ERROR",
                         AthenaError = new AthenaError { ErrorCategory = 1, ErrorType = 1234, Retryable = true, ErrorMessage = "transient failure" },
                     },
                 },
@@ -314,7 +317,10 @@ public sealed class AthenaSqlTests
                 : new GetQueryResultsResponse { ResultSet = new ResultSet { ResultSetMetadata = columns, Rows = [Row("2", null)] } });
         var runner = new AthenaQueryRunner(athena, new AthenaQueryOptions
         {
-            WorkGroup = "wg", OutputLocation = "s3://results/", Database = "analytics", PollInterval = TimeSpan.FromMilliseconds(1),
+            WorkGroup = "wg",
+            OutputLocation = "s3://results/",
+            Database = "analytics",
+            PollInterval = TimeSpan.FromMilliseconds(1),
         });
 
         var result = await runner.RunAsync(AthenaSql.Select(Events, ["id", "name"]));

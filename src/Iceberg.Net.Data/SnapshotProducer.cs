@@ -892,16 +892,24 @@ public sealed class SnapshotProducer
     private static long PositionRecords(IEnumerable<DataFile> files) => files.Where(f => f.Content == FileContent.PositionDeletes).Sum(f => f.RecordCount);
     private static long EqualityRecords(IEnumerable<DataFile> files) => files.Where(f => f.Content == FileContent.EqualityDeletes).Sum(f => f.RecordCount);
 
-    /// <summary>After a successful commit, delete manifests/lists from failed attempts that the winning snapshot does not reference.</summary>
+    /// <summary>
+    /// After a successful commit, delete manifests/lists from failed attempts that the winning snapshot does not reference.
+    /// Never throws, not even on cancellation: the commit has happened, and a caller told otherwise would write its rows twice.
+    /// </summary>
     private async Task CleanupAsync(CancellationToken ct)
     {
-        var current = _table.Metadata.SnapshotById(Head(_table.Metadata)!.Value)!;
-        var live = (await TableScan.ManifestsAsync(_table, current, ct)).Select(mf => mf.ManifestPath).Append(current.ManifestList!).ToHashSet();
-        foreach (var path in _staleArtifacts.Where(p => !live.Contains(p)))
+        if (_staleArtifacts.Count == 0) return;
+        try
         {
-            try { await _table.IO.DeleteAsync(path, ct); }
-            catch (Exception e) when (e is not OperationCanceledException) { /* orphan-file cleanup will catch it */ }
+            var current = _table.Metadata.SnapshotById(Head(_table.Metadata)!.Value)!;
+            var live = (await TableScan.ManifestsAsync(_table, current, ct)).Select(mf => mf.ManifestPath).Append(current.ManifestList!).ToHashSet();
+            foreach (var path in _staleArtifacts.Where(p => !live.Contains(p)))
+            {
+                try { await _table.IO.DeleteAsync(path, ct); }
+                catch (Exception e) when (e is not OperationCanceledException) { /* try the others */ }
+            }
         }
+        catch (Exception) { /* orphan-file cleanup will find what is left */ }
         _staleArtifacts.Clear();
     }
 }

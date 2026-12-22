@@ -187,9 +187,14 @@ public class StagedCommit
                     continue;
                 }
                 foreach (var s in staged) s.IsCommitted = true;
-                // A transaction returns no metadata: load what was committed (a single commit already did).
+                // A transaction returns no metadata: load what was committed (a single commit already did). A failed read
+                // leaves the table stale but must not report the applied transaction as failed.
                 if (pending.Count > 1)
-                    foreach (var s in pending) await s.Table.RefreshAsync(ct);
+                    foreach (var s in pending)
+                    {
+                        try { await s.Table.RefreshAsync(ct); }
+                        catch (Exception) { /* the next refresh loads it */ }
+                    }
                 telemetry.Committed(pending[0].Snapshot!.SnapshotId, "transaction");
                 return;
             }
