@@ -38,42 +38,59 @@ public sealed class LocalFileIO : IFileIO, ISupportsListing
 {
     public async IAsyncEnumerable<StoredFile> ListAsync(string prefix, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
     {
-        var root = PathOf(prefix);
+        var root = LocalPath(prefix);
         if (!Directory.Exists(root)) yield break;
-        // Each location is the prefix as the caller spelled it plus the relative path, so a listing names a file exactly
-        // as it was written (orphan cleanup compares the two) on every OS: Windows enumerates with backslash separators.
+        // Name each file as the caller spelled the prefix, with its separator: orphan cleanup compares these names with
+        // the table's, and Windows enumerates with backslashes.
         var separator = prefix.Contains('/', StringComparison.Ordinal) ? '/' : Path.DirectorySeparatorChar;
-        var head = prefix.TrimEnd('/', '\\') + separator;
+        var head = prefix.TrimEnd('/', Path.DirectorySeparatorChar) + separator;
         foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
         {
             ct.ThrowIfCancellationRequested();
             var info = new FileInfo(path);
-            var relative = Path.GetRelativePath(root, path);
-            if (separator == '/') relative = relative.Replace(Path.DirectorySeparatorChar, '/');
-            yield return new StoredFile(head + relative, info.Length, info.LastWriteTimeUtc);
+            yield return new StoredFile(head + Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, separator), info.Length, info.LastWriteTimeUtc);
         }
         await Task.CompletedTask;
     }
 
     /// <summary>
-    /// <c>file:///tmp/x</c> and bare paths, plus Hadoop's <c>file:/tmp/x</c> form, which Java engines write into manifests
-    /// (<see cref="Uri"/> rejects it: the empty authority is missing).
+    /// The local path of a bare path, <c>file:///tmp/x</c>, or Hadoop's <c>file:/tmp/x</c> form, which Java engines write
+    /// into manifests. The path is taken literally: a location is a string, not a URI to decode, and engines put their
+    /// own escapes in it (a partition directory <c>name=a%2Fb</c> is on disk under exactly that name).
     /// </summary>
-    private static string PathOf(string location) =>
+    private static string LocalPath(string location) =>
         StorageScheme.Of(location) switch
         {
-            null => location,
-            "file" when location.StartsWith("file://", StringComparison.Ordinal) => new Uri(location).LocalPath,
-            "file" => Uri.UnescapeDataString(location["file:".Length..]),
+            null or "file" => PathOf(location),
             var scheme => throw StorageScheme.Unsupported(scheme, location),
         };
+
+    public static string PathOf(string location) => PathOf(location, OperatingSystem.IsWindows());
+
+    /// <summary><see cref="PathOf(string)"/> with the Windows rules on or off, so both can be tested anywhere.</summary>
+    public static string PathOf(string location, bool windows)
+    {
+        if (!location.StartsWith("file:", StringComparison.Ordinal)) return location;
+        var path = location["file:".Length..];
+        if (windows) path = path.Replace('\\', '/');
+        if (path.StartsWith("//", StringComparison.Ordinal))
+        {
+            // file://<authority>/path: the authority is empty or this host, or on Windows a server
+            // (//server/share/path) or, malformed but common, the drive (file://C:/x).
+            var slash = path.IndexOf('/', 2);
+            if (windows && slash > 2 && !path.AsSpan(2, slash - 2).Equals("localhost", StringComparison.OrdinalIgnoreCase)) return path[3] == ':' ? path[2..] : path;
+            path = slash < 0 ? "/" : path[slash..];
+        }
+        // file:///C:/x names C:/x on Windows.
+        return windows && path.Length >= 3 && path[0] == '/' && path[2] == ':' ? path[1..] : path;
+    }
 
     // A missing parent directory is a missing file: callers handle FileNotFoundException alone, as they do for S3. So
     // is a name this filesystem cannot spell (Windows refuses `*`, `?`, `<` and others with ERROR_INVALID_NAME, where
     // Linux and S3 answer "not found"): no file by that name can exist here.
     private static FileStream OpenExisting(string location)
     {
-        try { return File.OpenRead(PathOf(location)); }
+        try { return File.OpenRead(LocalPath(location)); }
         catch (DirectoryNotFoundException e) { throw new FileNotFoundException($"No such file: {location}", location, e); }
         catch (IOException e) when (e.HResult == ErrorInvalidName) { throw new FileNotFoundException($"No such file: {location}", location, e); }
     }
@@ -101,15 +118,15 @@ public sealed class LocalFileIO : IFileIO, ISupportsListing
 
     public Task<long> LengthAsync(string location, CancellationToken ct = default)
     {
-        var info = new FileInfo(PathOf(location));
+        var info = new FileInfo(LocalPath(location));
         return info.Exists ? Task.FromResult(info.Length) : throw new FileNotFoundException($"No such file: {location}", location);
     }
 
-    public Task<bool> ExistsAsync(string location, CancellationToken ct = default) => Task.FromResult(File.Exists(PathOf(location)));
+    public Task<bool> ExistsAsync(string location, CancellationToken ct = default) => Task.FromResult(File.Exists(LocalPath(location)));
 
     public async Task WriteAsync(string location, ReadOnlyMemory<byte> content, bool overwrite = false, CancellationToken ct = default)
     {
-        var path = PathOf(location);
+        var path = LocalPath(location);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         try
         {
@@ -124,7 +141,7 @@ public sealed class LocalFileIO : IFileIO, ISupportsListing
 
     public Task DeleteAsync(string location, CancellationToken ct = default)
     {
-        try { File.Delete(PathOf(location)); }
+        try { File.Delete(LocalPath(location)); }
         catch (DirectoryNotFoundException) { /* already gone, as with a missing file */ }
         return Task.CompletedTask;
     }

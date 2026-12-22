@@ -268,6 +268,8 @@ public static class Maintenance
         referenced.UnionWith(m.Statistics.Select(s => s.StatisticsPath));
         referenced.UnionWith(m.PartitionStatistics.Select(s => s.StatisticsPath));
         var keep = referenced.Select(TableLocations.Normalise).ToHashSet(StringComparer.Ordinal);
+        // 0.0.1-alpha.1 percent-decoded file: locations, so its tables hold escaped names decoded on disk. Not orphans.
+        keep.UnionWith(referenced.Where(l => l.StartsWith("file:", StringComparison.Ordinal)).Select(l => TableLocations.Normalise(Uri.UnescapeDataString(l))));
 
         // The store stamps LastModified with its clock and we compare it with ours: a file written "in the future" by a
         // skewed writer is younger than the cut-off, so skew up to the minimum age only delays deletes, never hastens them.

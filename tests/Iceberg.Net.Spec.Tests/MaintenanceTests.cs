@@ -137,6 +137,28 @@ public sealed class MaintenanceTests : IDisposable
         await TableValidator.AssertValidAsync(t, new ValidationOptions { AllSnapshots = true, Deep = true });
     }
 
+    [Fact]
+    public async Task Escaped_partition_values_stay_under_a_file_table_and_orphan_cleanup_keeps_their_old_decoded_names()
+    {
+        using var catalog = new InMemoryCatalog("file://" + _warehouse);
+        await catalog.CreateNamespaceAsync(Namespace.Of("m"));
+        var t = await catalog.CreateTableAsync(new CreateTableRequest(TableIdentifier.Of("m", "escaped"), Schema,
+            PartitionSpec.BuilderFor(Schema).Identity("v").Build(), FormatVersion: 2));
+        await TableMutations.InsertAsync(t, [[1L, "a/../../../../b", 1], [2L, "c/d", 2]]);
+        var files = FilesUnder(t).Where(f => f.EndsWith(".parquet", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, files.Count);
+        Assert.Equal(2, (await TableScan.ReadAllAsync(t)).Count);
+
+        // Where 0.0.1-alpha.1 put the second file: under the decoded name.
+        var written = files.Single(f => f.Contains("v=c%2Fd", StringComparison.Ordinal));
+        var decoded = written.Replace("%2F", "/", StringComparison.Ordinal);
+        Directory.CreateDirectory(Path.GetDirectoryName(decoded)!);
+        File.Move(written, decoded);
+        foreach (var f in FilesUnder(t)) File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddDays(-10));
+        Assert.Empty(await Maintenance.DeleteOrphanFilesAsync(t));
+        Assert.True(File.Exists(decoded));
+    }
+
     private static string Local(string f) => new Uri(f.StartsWith('/') ? "file://" + f : f).LocalPath;
 
     /// <summary>Append a data file that lives outside the table's location, as tampered metadata or an in-place adoption would.</summary>

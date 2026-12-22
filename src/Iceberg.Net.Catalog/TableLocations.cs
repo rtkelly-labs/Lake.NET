@@ -1,3 +1,4 @@
+using Iceberg.Net.IO;
 using Iceberg.Net.Metadata;
 
 namespace Iceberg.Net.Catalog;
@@ -81,16 +82,12 @@ public static class TableLocations
     public static string Normalise(string location, bool windowsPaths)
     {
         if (location.StartsWith("s3a://", StringComparison.Ordinal) || location.StartsWith("s3n://", StringComparison.Ordinal)) return "s3://" + location[6..];
-        string local;
-        if (location.StartsWith("file://", StringComparison.Ordinal)) local = new Uri(location).LocalPath;
-        else if (location.StartsWith("file:", StringComparison.Ordinal)) local = Uri.UnescapeDataString(location["file:".Length..]);
-        else if (IO.StorageScheme.Of(location) is null) local = location;
-        else return location;
+        if (IO.StorageScheme.Of(location) is not (null or "file")) return location;
+        // Read literally (LocalFileIO.PathOf): engines put their own escapes in locations, and a file is on disk under them.
+        var local = IO.LocalFileIO.PathOf(location, windowsPaths);
         if (!windowsPaths) return local;
         local = local.Replace('\\', '/');
         if (local.Length >= 2 && local[1] == ':' && char.IsAsciiLetter(local[0])) local = char.ToUpperInvariant(local[0]) + local[1..];
-        // "/C:/x", as a file:///C:/x URI's path reads on some runtimes, is the drive path.
-        if (local.Length >= 3 && local[0] == '/' && local[2] == ':' && char.IsAsciiLetter(local[1])) local = char.ToUpperInvariant(local[1]) + local[2..];
         return local;
     }
 
