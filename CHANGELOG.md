@@ -12,13 +12,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
-- The project is relicensed from MIT to the Apache License 2.0, ahead of the rename to Lake.NET (`VISION.md`). A
-  `NOTICE` file credits Apache Iceberg and ships in every package. Packages already published (`0.0.1-alpha.1`)
-  stay under MIT.
 - **Breaking for local `file:` tables:** a location's percent escapes are part of the file name, as Java and PyIceberg
   write them, and are no longer decoded. A `file:` table that `0.0.1-alpha.1` wrote with escaped names (a partition value
   with `/`, a space or another reserved character) has those files on disk under decoded names, where they are no longer
   found: write it again. Orphan cleanup keeps them. Bare paths and object stores are not affected.
+- The project is relicensed from MIT to the Apache License 2.0, ahead of the rename to Lake.NET (`VISION.md`). A
+  `NOTICE` file credits Apache Iceberg and ships in every package. Packages already published (`0.0.1-alpha.1`)
+  stay under MIT.
 
 ### Fixed
 
@@ -27,13 +27,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   filter could skip rows it matches (strings mixing U+E000–U+FFFF with characters above U+FFFF, `is NaN` on a `float`).
 - Two partition fields of the same `uuid`, `fixed` or `decimal` type can be read by PyIceberg.
 - A partition value holding `/../` can no longer place a `file:` table's data files outside the table's directory.
-
-### Fixed
-
-- Manifest-list partition summaries order binary, fixed and string partition values as Iceberg does, and record NaN
-  partition values in `contains_nan` instead of the bounds. A binary or fixed partition value could fail a write, and a
-  filter could skip rows it matches (strings mixing U+E000–U+FFFF with characters above U+FFFF, `is NaN` on a `float`).
-- Two partition fields of the same `uuid`, `fixed` or `decimal` type can be read by PyIceberg.
 
 ### Security
 
