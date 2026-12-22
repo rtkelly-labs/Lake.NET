@@ -55,12 +55,13 @@ internal static class RestTargets
             Check(await store.GetAsync(First, CatalogEntryKind.Table) == tables.FirstLocation, "a rejected commit moved the first table's pointer");
             Check(await store.GetAsync(Second, CatalogEntryKind.Table) == tables.SecondLocation, "a rejected commit moved the second table's pointer");
             Check(Files(tables.Root) == filesBefore, "a rejected commit left a file behind");
+            RemoveEmptyDirectories(tables.Root);
             return;
         }
 
         foreach (var table in committed)
         {
-            if (table.MetadataLocation is not { } location || location == tables.FirstLocation || location == tables.SecondLocation) continue;
+            var location = table.MetadataLocation ?? throw new FuzzFindingException("an accepted commit returned no metadata location");
             Check(await store.GetAsync(table.Id, CatalogEntryKind.Table) == location, "an accepted commit did not move the pointer");
             try
             {
@@ -70,11 +71,19 @@ internal static class RestTargets
             {
                 throw new FuzzFindingException("an accepted commit wrote metadata that does not read back", e);
             }
-            await tables.IO.DeleteAsync(location);
+            if (location != tables.FirstLocation && location != tables.SecondLocation) await tables.IO.DeleteAsync(location);
         }
+        RemoveEmptyDirectories(tables.Root);
     }
 
     private static int Files(string root) => Directory.Exists(root) ? Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Count() : 0;
+
+    /// <summary>Directories of the tables an input created, so the tree does not grow with every input.</summary>
+    private static void RemoveEmptyDirectories(string root)
+    {
+        foreach (var dir in Directory.GetDirectories(root, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length))
+            if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
+    }
 
     private static void Check(bool condition, string message)
     {
