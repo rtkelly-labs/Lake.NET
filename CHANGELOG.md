@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- The REST server answers 400, not 500, to a commit whose `identifier` is malformed, whose property names are not UTF-8,
+  or whose schema has a `decimal` or `fixed` parameter too large for an integer.
 - Manifest-list partition summaries order binary, fixed and string partition values as Iceberg does, and record NaN
   partition values in `contains_nan` instead of the bounds. A binary or fixed partition value could fail a write, and a
   filter could skip rows it matches (strings mixing U+E000–U+FFFF with characters above U+FFFF, `is NaN` on a `float`).
