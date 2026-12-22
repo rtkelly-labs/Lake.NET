@@ -58,7 +58,7 @@ public static class ManifestCodec
     }
 
     /// <summary>
-    /// Each fixed type (uuid, fixed, decimal) is named after its partition field. Shared names would be valid Avro:
+    /// Each fixed type (uuid, fixed, decimal) carries its partition field ID in its name. Shared names would be valid Avro:
     /// the second field would refer to the first one's type by name. But PyIceberg's reader does not resolve those
     /// references ("Type not recognized: uuid_fixed"), so a table with two uuid partition fields could not be read there.
     /// </summary>
