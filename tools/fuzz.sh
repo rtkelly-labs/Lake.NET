@@ -9,7 +9,7 @@
 # of the target's format (fuzz/<target>/seeds; new inputs go to fuzz/<target>/corpus, which a previous run may have
 # left), adds tests/Iceberg.Net.Fuzz/dicts/<target>.dict when there is one, and runs until [seconds] (default 300) or
 # the first finding. Findings land in fuzz/<target>/findings as crash-*/timeout-*/oom-* files: reproduce one with
-# `FUZZ_TARGET=<target> dotnet <dll> < file` or by passing it to libfuzzer-dotnet. FUZZ_STRICT=1 also reports
+# `FUZZ_TARGET=<target> dotnet <dll> <file>` or by passing it to libfuzzer-dotnet. FUZZ_STRICT=1 also reports
 # low-level exceptions that a Corruption.Guard had to convert.
 set -euo pipefail
 cd "$(dirname "$0")/.."
