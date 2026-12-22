@@ -40,12 +40,15 @@ public sealed class LocalFileIO : IFileIO, ISupportsListing
     {
         var root = PathOf(prefix);
         if (!Directory.Exists(root)) yield break;
-        var scheme = prefix.StartsWith("file:", StringComparison.Ordinal) ? "file://" : "";
+        // Name each file as the caller spelled the prefix, with its separator: orphan cleanup compares these names with
+        // the table's, and Windows enumerates with backslashes.
+        var separator = prefix.Contains('/', StringComparison.Ordinal) ? '/' : Path.DirectorySeparatorChar;
+        var head = prefix.TrimEnd('/', Path.DirectorySeparatorChar) + separator;
         foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
         {
             ct.ThrowIfCancellationRequested();
             var info = new FileInfo(path);
-            yield return new StoredFile(scheme + path, info.Length, info.LastWriteTimeUtc);
+            yield return new StoredFile(head + Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, separator), info.Length, info.LastWriteTimeUtc);
         }
         await Task.CompletedTask;
     }
@@ -55,18 +58,24 @@ public sealed class LocalFileIO : IFileIO, ISupportsListing
     /// into manifests. The path is taken literally: a location is a string, not a URI to decode, and engines put their
     /// own escapes in it (a partition directory <c>name=a%2Fb</c> is on disk under exactly that name).
     /// </summary>
-    public static string PathOf(string location)
+    public static string PathOf(string location) => PathOf(location, OperatingSystem.IsWindows());
+
+    /// <summary><see cref="PathOf(string)"/> with the Windows rules on or off, so both can be tested anywhere.</summary>
+    public static string PathOf(string location, bool windows)
     {
         if (!location.StartsWith("file:", StringComparison.Ordinal)) return location;
         var path = location["file:".Length..];
+        if (windows) path = path.Replace('\\', '/');
         if (path.StartsWith("//", StringComparison.Ordinal))
         {
-            // file://<authority>/path: the authority is empty or this host.
+            // file://<authority>/path: the authority is empty or this host, or on Windows a server
+            // (//server/share/path) or, malformed but common, the drive (file://C:/x).
             var slash = path.IndexOf('/', 2);
+            if (windows && slash > 2 && !path.AsSpan(2, slash - 2).Equals("localhost", StringComparison.OrdinalIgnoreCase)) return path[3] == ':' ? path[2..] : path;
             path = slash < 0 ? "/" : path[slash..];
         }
         // file:///C:/x names C:/x on Windows.
-        return OperatingSystem.IsWindows() && path.Length >= 3 && path[0] == '/' && path[2] == ':' ? path[1..] : path;
+        return windows && path.Length >= 3 && path[0] == '/' && path[2] == ':' ? path[1..] : path;
     }
 
     public Task<byte[]> ReadAllAsync(string location, CancellationToken ct = default) => File.ReadAllBytesAsync(PathOf(location), ct);
