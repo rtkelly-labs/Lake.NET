@@ -15,8 +15,9 @@ namespace Iceberg.Net.Regression.Tests;
 /// <summary>
 /// Differential testing against PyIceberg on generated tables. ShadowCompareTests pins two hand-written schemas;
 /// this campaign draws random schemas (primitives, decimals of every precision, fixed, nested struct/list/map) and
-/// random rows from a seed, writes them with one implementation, and compares what each implementation reads, by
-/// <see cref="TableFingerprint"/> (shared canonical form with the oracle's <c>fingerprint</c> command):
+/// random rows from a seed, writes them with one implementation, checks that .NET reads back the generated values, and
+/// compares what each implementation reads, by <see cref="TableFingerprint"/> (shared canonical form with the oracle's
+/// <c>fingerprint</c> command):
 /// <list type="bullet">
 ///   <item>.NET writes (inserts in batches, optionally a delete by copy-on-write or position deletes), PyIceberg reads.</item>
 ///   <item>PyIceberg writes (oracle <c>write-arrow</c>, from an Arrow IPC file of the same rows), both read.</item>
@@ -232,14 +233,16 @@ public sealed class GeneratedDifferentialTests(ITestOutputHelper output) : IDisp
         {
             return new("dotnet-load-failed", e.GetType().Name + ": " + e.Message);
         }
-        return await CompareAsync(t, c.Rows.Count);
+        return await CompareAsync(t, c.Rows);
     }
 
-    private static async Task<Outcome> CompareAsync(Table t, int expectedRows)
+    private static async Task<Outcome> CompareAsync(Table t, IReadOnlyList<object?[]> expected)
     {
         TableFingerprint ours;
         try
         {
+            // First against the generated rows: a value written wrong reads the same wrong way in both implementations.
+            if (await DifferenceFromAsync(t, expected) is { } wrong) return new("dotnet-rows", wrong);
             ours = await TableFingerprint.ComputeAsync(t);
         }
         catch (Exception e)
@@ -255,10 +258,25 @@ public sealed class GeneratedDifferentialTests(ITestOutputHelper output) : IDisp
         {
             return new("pyiceberg-read-failed", LastLine(e.Message));
         }
-        if (ours.Rows != expectedRows) return new("dotnet-row-count", $"expected {expectedRows} rows, .NET read {ours.Rows}");
         var diffs = ours.DifferencesFrom(theirs);
         if (diffs.Count > 0) return new("mismatch", string.Join("; ", diffs));
         return ours.RowHash != theirs.RowHash ? new("mismatch", "row hash only") : Outcome.Agree;
+    }
+
+    /// <summary>The first difference between the rows .NET reads and the generated ones, matched by id; null when equal.</summary>
+    private static async Task<string?> DifferenceFromAsync(Table t, IReadOnlyList<object?[]> expected)
+    {
+        var read = (await TableScan.ReadAllAsync(t)).OrderBy(r => (long)r[0]!).ToList();
+        if (read.Count != expected.Count) return $"expected {expected.Count} rows, .NET read {read.Count}";
+        var columns = t.Schema.Columns;
+        for (var i = 0; i < read.Count; i++)
+            for (var c = 0; c < columns.Count; c++)
+            {
+                string Text(object? value) => value is null ? "null" : TableFingerprint.Canonical(columns[c].Type, value);
+                var (wrote, got) = (Text(expected[i][c]), Text(read[i][c]));
+                if (wrote != got) return $"{columns[c].Name} ({columns[c].Type}) of id {expected[i][0]}: wrote {wrote}, .NET read {got}";
+            }
+        return null;
     }
 
     private static string LastLine(string message)
@@ -282,7 +300,8 @@ public sealed class GeneratedDifferentialTests(ITestOutputHelper output) : IDisp
 
     private sealed record Case(int Seed, int FormatVersion, Schema Schema, List<object?[]> Rows, int Batches, DeleteSpec? Delete)
     {
-        public int ExpectedRows => Delete is null ? Rows.Count : Rows.Count(r => !Delete.Deletes((long)r[0]!));
+        /// <summary>The rows the table holds after the delete, in id order.</summary>
+        public List<object?[]> ExpectedRows => Rows.Where(r => Delete?.Deletes((long)r[0]!) != true).ToList();
 
         public async Task<Table> WriteWithDotnetAsync(string dir)
         {
