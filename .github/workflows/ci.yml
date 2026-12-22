@@ -164,8 +164,16 @@ jobs:
         if: failure()
         run: docker compose -f emulation/docker-compose.yml --profile trino --profile polaris --profile gravitino --profile nessie --profile lakekeeper logs --tail 200
 
-  # The one required check. Branch protection matches on this name, so it stays `ci` whatever
-  # the jobs above are called or however they are split.
+  # The estate docs standard (docs/repo-docs.md in rtkelly-labs/foundations). Errors fail the job; set strict to
+  # true once the repository has no warnings.
+  docs:
+    permissions:
+      contents: read
+    uses: rtkelly-labs/foundations/.github/workflows/docs.yml@3e38382711311adc0ea879883e39c3e83f754eb8
+    with:
+      foundations-ref: 3e38382711311adc0ea879883e39c3e83f754eb8
+      strict: false
+
   # The local-filesystem paths that differ by OS: path separators, drive letters, case-insensitive file systems and
   # line endings. Orphan cleanup deletes what a listing returns and the metadata doesn't name, so a path compared in
   # the wrong form deletes live files (docs/lake/verification/gap-review-2026-10.md §7). No Docker or Python here.
@@ -199,10 +207,12 @@ jobs:
           dotnet test tests/Iceberg.Net.NetStandard.Tests --nologo
           dotnet test tests/Lake.Delta.Tests --nologo
 
+  # The one required check. Branch protection matches on this name, so it stays `ci` whatever
+  # the jobs above are called or however they are split.
   ci:
     name: ci
     runs-on: ubuntu-latest
-    needs: [unit, cross-engine, regression, platform]
+    needs: [unit, cross-engine, regression, platform, docs]
     # `always()`, so this reports a verdict when a job fails rather than being skipped: a skipped
     # required check is indistinguishable from one still running, and blocks the PR either way.
     if: always()
