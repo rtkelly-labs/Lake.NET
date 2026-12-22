@@ -49,9 +49,10 @@ public sealed class GeneratedDifferentialTests(ITestOutputHelper output) : IDisp
     private static string? Env(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } v ? v : null;
     private static int? Seconds => int.TryParse(Env("ICEBERG_DIFFERENTIAL_SECONDS"), out var s) ? s : null;
     private static int BaseSeed => int.TryParse(Env("ICEBERG_DIFFERENTIAL_SEED"), out var s) ? s : 1;
-    private static string OutDir => Env("ICEBERG_DIFFERENTIAL_OUT") ?? Path.Combine(Path.GetTempPath(), "iceberg-dotnet-differential-out");
+    private static string Scratch => Path.Combine(TestEnvironment.RepoDir(), "temp", "differential"); // gitignored (AGENTS.md)
+    private static string OutDir => Env("ICEBERG_DIFFERENTIAL_OUT") ?? Path.Combine(Scratch, "out");
 
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "iceberg-dotnet-differential", Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(Scratch, "tables", Guid.NewGuid().ToString("N"));
 
     public void Dispose()
     {
