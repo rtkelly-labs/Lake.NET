@@ -42,7 +42,10 @@ jobs:
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
           restore-keys: fuzz-corpus-${{ matrix.target }}-
       - name: Fuzz ${{ matrix.target }}
-        run: tools/fuzz.sh ${{ matrix.target }} ${{ inputs.seconds || (github.event_name == 'schedule' && '300') || '900' }}
+        env: # not interpolated into the script: both can come from a dispatch input
+          TARGET: ${{ matrix.target }}
+          SECONDS_PER_TARGET: ${{ inputs.seconds || (github.event_name == 'schedule' && '300') || '900' }}
+        run: tools/fuzz.sh "$TARGET" "$SECONDS_PER_TARGET"
       # libFuzzer's "cov:" counts only the native driver's edges; the .NET signal is "ft:". For line coverage, replay
       # the corpus through an uninstrumented build under a coverage collector (and, for metadata, the seeds alone).
       - name: Corpus line coverage
