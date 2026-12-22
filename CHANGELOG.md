@@ -28,6 +28,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Two partition fields of the same `uuid`, `fixed` or `decimal` type can be read by PyIceberg.
 - A partition value holding `/../` can no longer place a `file:` table's data files outside the table's directory.
 
+### Security
+
+- Dependencies clear GHSA-mr7c-36pq-2g89 and GHSA-jhxf-6qff-p2jg: `System.Text.Json` 10.0.16, and
+  `Microsoft.Bcl.Cryptography` 10.0.16, which the REST server gets through its JWT authentication.
+
 ## [0.0.1-alpha.1] - 2026-10-25
 
 The first published build: an early alpha of `Iceberg.Net.Core`, `Avro`, `Puffin`, `IO`, `Catalog`, `Data` and `Linq`,
