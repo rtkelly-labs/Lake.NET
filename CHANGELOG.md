@@ -18,8 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Security
 
-- Dependencies clear GHSA-mr7c-36pq-2g89 (`System.Text.Json`, now 10.0.16) and GHSA-jhxf-6qff-p2jg
-  (`Microsoft.Bcl.Cryptography`, which the REST server gets through its JWT authentication).
+- Dependencies clear GHSA-mr7c-36pq-2g89 and GHSA-jhxf-6qff-p2jg: `System.Text.Json` 10.0.16, and
+  `Microsoft.Bcl.Cryptography` 10.0.16, which the REST server gets through its JWT authentication.
 
 ## [0.0.1-alpha.1] - 2026-10-25
 
