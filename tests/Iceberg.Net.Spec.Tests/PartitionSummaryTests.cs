@@ -56,4 +56,22 @@ public sealed class PartitionSummaryTests : IDisposable
 
         Assert.Equal(new[] { 1L }, (await TableScan.ReadAsync(t, Expr.Equal("s", "�"))).Select(r => (long)r[0]!));
     }
+
+    [Fact]
+    public async Task Nan_partition_values_set_the_flag_and_stay_out_of_the_bounds()
+    {
+        var schema = new Schema(0, [NestedField.Require(1, "id", PrimitiveType.Long), NestedField.Require(2, "f", PrimitiveType.Float), NestedField.Require(3, "d", PrimitiveType.Double)]);
+        var spec = PartitionSpec.BuilderFor(schema).Identity("f").Identity("d").Build();
+        var t = await _catalog.CreateTableAsync(new CreateTableRequest(TableIdentifier.Of("p", "nan"), schema, spec, FormatVersion: 2));
+        await TableMutations.InsertAsync(t, [[1L, float.NaN, double.NaN], [2L, 1.5f, double.NaN]]);
+
+        var summaries = Assert.Single(await TableScan.ManifestsAsync(t, t.Metadata.CurrentSnapshot!)).Partitions!;
+        Assert.True(summaries[0].ContainsNan);
+        Assert.Equal(BitConverter.GetBytes(1.5f), summaries[0].LowerBound);
+        Assert.Equal(BitConverter.GetBytes(1.5f), summaries[0].UpperBound);
+        Assert.True(summaries[1].ContainsNan);
+        Assert.Null(summaries[1].LowerBound);
+
+        Assert.Equal(new[] { 1L }, (await TableScan.ReadAsync(t, Expr.IsNaN("f"))).Select(r => (long)r[0]!));
+    }
 }

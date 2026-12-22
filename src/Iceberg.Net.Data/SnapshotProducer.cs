@@ -816,15 +816,17 @@ public sealed class SnapshotProducer
         {
             var values = list.Select(d => d.Partition.Count > i ? d.Partition[i] : null).ToList();
             var present = values.Where(v => v is not null).ToList();
-            bool? containsNan = f.Type.TypeId is TypeId.Float or TypeId.Double ? present.Any(v => v is double d && double.IsNaN(d)) : null;
-            if (present.Count == 0) return new FieldSummary(values.Count > 0, containsNan, null, null);
+            bool? containsNan = f.Type.TypeId is TypeId.Float or TypeId.Double ? present.Any(Expressions.ValueComparer.IsNaN) : null;
+            // NaN has its own flag. As a bound it would prune matching rows in engines that sort it above every number.
+            var comparable = present.Where(v => !Expressions.ValueComparer.IsNaN(v)).ToList();
+            if (comparable.Count == 0) return new FieldSummary(present.Count < values.Count, containsNan, null, null);
             // Iceberg's order: strings by code point, binary and fixed as unsigned bytes, uuids big-endian.
             var comparer = Comparer<object?>.Create((a, b) => Expressions.ValueComparer.Compare(a!, b!));
             return new FieldSummary(
                 present.Count < values.Count,
                 containsNan,
-                Conversions.ToBytes(f.Type, present.Min(comparer)!),
-                Conversions.ToBytes(f.Type, present.Max(comparer)!));
+                Conversions.ToBytes(f.Type, comparable.Min(comparer)!),
+                Conversions.ToBytes(f.Type, comparable.Max(comparer)!));
         }).ToList();
     }
 

@@ -95,8 +95,8 @@ dotnet run --project tools/ShadowCompare -- --metadata s3://bucket/path/metadata
 ### Generated differential campaign
 
 `GeneratedDifferentialTests` (the `differential` workflow) draws a table from a seed, writes it with one
-implementation and compares what both read: the `TableFingerprint` of a full scan, and for most partitioned tables
-the ids one equality filter returns. It is off unless `ICEBERG_DIFFERENTIAL_SECONDS` is set;
+implementation, checks that .NET reads back the generated values, and compares what both read: the `TableFingerprint`
+of a full scan, and for most partitioned tables the ids one equality filter returns. It is off unless `ICEBERG_DIFFERENTIAL_SECONDS` is set;
 `ICEBERG_DIFFERENTIAL_SEED` is the first seed and `ICEBERG_DIFFERENTIAL_OUT` receives `summary.json` and the shrunk
 tables. A seed generates the same case in both directions:
 
@@ -122,8 +122,8 @@ Each shape draws from its own `Random`, so adding a shape leaves what a seed gen
 disagreement is shrunk (fewer rows, columns, batches; no delete; a smaller spec; fewer schema or spec changes) and
 reported once per signature. Outcomes named `known-…` are upstream limitations the campaign counts but does not
 report (each is matched by the error text and the shape that causes it: for instance PyIceberg 0.12 cannot append
-under two partition fields on one source column, or under a bucket over a `time` column); `summary.json` lists them next to `partitioned_cases`, `filtered_cases`, `evolved_cases` and
-`spec_evolved_cases`.
+under two partition fields on one source column, or under a bucket over a `time` column); `summary.json` lists them next
+to `partitioned_cases`, `filtered_cases`, `evolved_cases` and `spec_evolved_cases`.
 
 ### Fuzzing
 
@@ -165,7 +165,7 @@ and its runs. So the limits that stop a decoder allocating or looping on a claim
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | every PR, merge queue entry and push to `main` (its `ci` job is the required check, and fails unless every job below succeeds) | Three parallel jobs, one per `<CiSuite>` (`tools/test-projects.sh`): `unit` (L0, netstandard2.0, LINQ, EF Core, REST catalog behaviour, package smoke test, spec traceability matrix as an artifact; no Docker), `cross-engine` (all emulators + Spark + DuckDB: ecosystem, BDD, REST server) and `regression` (all emulators, `ICEBERG_REQUIRE_TARGET=1`: REST protocol, L1/L2) |
-| `differential.yml` | weekly (Monday 03:17 UTC, 900 s per direction, starting at a new seed each week), when dispatched, and on PRs that change the campaign, the PyIceberg oracle or `TableFingerprint` (120 s, seed 1) | Generated tables written by .NET and read by PyIceberg, and the reverse; fingerprints and the ids of a filtered scan must match. Tables are partitioned, schema-evolved and spec-evolved in both directions (see [Generated differential campaign](#generated-differential-campaign)). Disagreements are shrunk and uploaded |
+| `differential.yml` | weekly (Monday 03:17 UTC, 900 s per direction, starting at a new seed each week), when dispatched, and on PRs that change the campaign, the PyIceberg oracle or `TableFingerprint` (120 s, seed 1) | Generated tables written by .NET and read by PyIceberg, and the reverse; .NET must read back the generated values, and both must agree on fingerprints and on the ids of a filtered scan. Tables are partitioned, schema-evolved and spec-evolved in both directions (see [Generated differential campaign](#generated-differential-campaign)). Disagreements are shrunk and uploaded |
 | `fuzz.yml` | weekly (Monday 04:17 UTC, 300 s per target) and when dispatched (900 s default) | Coverage-guided fuzzing of every decoder target, then line coverage of the corpus (see [Fuzzing](#fuzzing)) |
 | `upkeep.yml` | when dispatched | spec drift vs apache/iceberg `main` (red only for upstream changes not yet reviewed with `tools/spec_trace.py drift --acknowledge`); the regression suite against `:latest` emulator images |
 | `aws.yml` | when dispatched, **dormant until `ICEBERG_AWS_ROLE_ARN` is set** | L1–L3 against AWS; shadow comparison of `ICEBERG_SHADOW_TABLES` |
