@@ -16,6 +16,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `NOTICE` file credits Apache Iceberg and ships in every package. Packages already published (`0.0.1-alpha.1`)
   stay under MIT.
 
+### Fixed
+
+- Manifest-list partition summaries order binary, fixed and string partition values as Iceberg does, and record NaN
+  partition values in `contains_nan` instead of the bounds. A binary or fixed partition value could fail a write, and a
+  filter could skip rows it matches (strings mixing U+E000–U+FFFF with characters above U+FFFF, `is NaN` on a `float`).
+- Two partition fields of the same `uuid`, `fixed` or `decimal` type can be read by PyIceberg.
+
 ### Security
 
 - Dependencies clear GHSA-mr7c-36pq-2g89 and GHSA-jhxf-6qff-p2jg: `System.Text.Json` 10.0.16, and
