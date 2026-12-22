@@ -83,5 +83,7 @@ internal static class Targets
         ["theta"] = b => ThetaSketch.Deserialize(b),
         // Any Avro object container file: Iceberg's Avro data files go through the same reader as its manifests.
         ["avro"] = b => AvroContainer.Read(b),
+        ["rest-commit"] = RestTargets.Commit,
+        ["rest-transaction"] = RestTargets.Transaction,
     };
 }
